@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161c19">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Gym Ledger</title>
+  <link rel="icon" href="./favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="./favicon.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-content">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span> Gym Ledger</div>
+      <div class="account">
+        <span id="mode-label" class="mode-label" hidden></span>
+        <button class="quiet" id="sign-out" type="button" hidden>Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="startup" class="card startup">
+      <h1 id="startup-title">Opening Gym Ledger</h1>
+      <p id="startup-message" class="muted" role="status">Connecting to your workout log…</p>
+      <button class="secondary" id="retry" type="button" hidden>Try again</button>
+      <noscript><p>Turn on JavaScript to use your workout log.</p></noscript>
+    </section>
+
+    <section id="sign-in-panel" class="card startup" hidden>
+      <h1>Sign in</h1>
+      <p class="muted">Use your Gym Ledger account to open your workouts.</p>
+      <form id="sign-in-form" class="form-stack">
+        <label>Email <input name="email" type="email" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">Sign in</button>
+      </form>
+    </section>
+
+    <div id="app" hidden>
+      <nav class="tabs" aria-label="Workout log">
+        <button type="button" data-view="log" aria-current="page">Log</button>
+        <button type="button" data-view="history">History</button>
+        <button type="button" data-view="progress">Progress</button>
+        <button type="button" data-view="data">Import / Export</button>
+      </nav>
+
+      <section id="log-view" class="view" aria-labelledby="log-title">
+        <header class="view-heading">
+          <h1 id="log-title">Log a workout</h1>
+          <p class="muted" id="log-description"></p>
+        </header>
+
+        <form id="workout-form" class="form-stack">
+          <section class="card form-stack" id="rotation-controls" aria-label="Workout rotation">
+            <label>Workout <select id="routine-day"></select></label>
+            <p class="muted" id="weekly-goal"></p>
+          </section>
+          <section id="session-panel" class="card session-panel" aria-labelledby="session-title">
+            <div>
+              <h2 id="session-title">Log as you go</h2>
+              <p id="draft-status" class="muted" role="status"></p>
+            </div>
+            <button id="start-live" class="secondary" type="button">Start live workout</button>
+            <button id="discard-draft" class="quiet danger" type="button" hidden>Discard draft</button>
+            <div id="live-progress" class="live-progress" hidden>
+              <label id="live-count" for="completed-exercises"></label>
+              <progress id="completed-exercises" value="0" max="1"></progress>
+            </div>
+          </section>
+          <div id="routine-exercises" class="stack"></div>
+
+          <section class="card form-stack" aria-label="Workout details">
+            <label class="date-field">Workout date <input id="workout-date" type="date" min="1900-01-01" max="9999-12-31" required></label>
+            <label>Notes <span class="optional">(optional)</span>
+              <textarea id="notes" maxlength="500" rows="2" placeholder="Anything you want to remember?"></textarea>
+            </label>
+          </section>
+
+          <section class="card sets-card" id="manual-sets" aria-labelledby="sets-heading" hidden>
+            <h2 id="sets-heading">Sets <span id="set-count" class="count" hidden></span></h2>
+            <div id="set-list"></div>
+            <p id="no-sets" class="muted">Log the machine, weight, and reps for each set.</p>
+            <button class="secondary" id="add-set" type="button">+ Add set</button>
+            <datalist id="machine-suggestions"></datalist>
+          </section>
+
+          <div class="form-actions">
+            <button class="primary" id="save-workout" type="submit">Save workout</button>
+            <button class="secondary" id="cancel-edit" type="button" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="history-view" class="view" aria-labelledby="history-title" hidden>
+        <header class="view-heading split">
+          <div>
+            <h1 id="history-title">Workout history</h1>
+            <p class="muted" id="history-summary">Browse your gym visits and sets.</p>
+          </div>
+          <button class="secondary" id="refresh" type="button">Refresh</button>
+        </header>
+        <p id="empty-history" class="card muted">Your saved workouts will appear here.</p>
+        <div id="history-list" class="stack"></div>
+      </section>
+
+      <section id="progress-view" class="view" aria-labelledby="progress-title" hidden>
+        <header class="view-heading">
+          <h1 id="progress-title">Your progress</h1>
+        </header>
+
+        <div class="progress-grid" id="progress-reports">
+          <section class="card chart-card" aria-labelledby="attendance-title">
+            <div class="attendance-heading">
+              <div class="chart-heading">
+                <span class="chart-icon" aria-hidden="true"><i class="icon-calendar"></i></span>
+                <h2 id="attendance-title">Gym attendance</h2>
+              </div>
+              <div id="attendance-range" class="range-picker" role="group" aria-label="Calendar range">
+                <button class="secondary" type="button" value="1" aria-pressed="true" aria-controls="attendance-calendars">1 month</button>
+                <button class="secondary" type="button" value="12" aria-pressed="false" aria-controls="attendance-calendars">12 months</button>
+              </div>
+            </div>
+            <div class="calendar-toolbar">
+              <div>
+                <h3 id="attendance-month"></h3>
+                <p id="attendance-count" class="muted" role="status"></p>
+              </div>
+              <div class="calendar-controls" role="group" aria-label="Calendar navigation">
+                <button id="previous-month" type="button" class="secondary" aria-label="Previous month"><span class="chevron previous" aria-hidden="true"></span></button>
+                <button id="next-month" type="button" class="secondary" aria-label="Next month"><span class="chevron" aria-hidden="true"></span></button>
+              </div>
+            </div>
+            <div id="attendance-calendars"></div>
+            <p class="calendar-key muted"><span class="calendar-swatch" aria-hidden="true"></span> Gym day</p>
+            <details id="attendance-overview" class="attendance-overview">
+              <summary>Last six months</summary>
+              <ul id="attendance-totals" class="attendance-totals"></ul>
+            </details>
+          </section>
+          <section class="card chart-card" aria-labelledby="weight-title">
+            <div class="chart-heading">
+              <span class="chart-icon" aria-hidden="true"><i class="icon-dumbbell"></i></span>
+              <h2 id="weight-title">Weight by machine</h2>
+            </div>
+            <div class="machine-picker">
+              <div id="weight-days" class="weight-choices" role="group" aria-label="Workout day"></div>
+              <div id="weight-machine-panel" class="machine-panel">
+                <h3 id="weight-group-title"></h3>
+                <div id="weight-machines" class="weight-choices" role="group" aria-labelledby="weight-group-title"></div>
+              </div>
+            </div>
+            <div class="weight-selection">
+              <h3 id="weight-machine-title" aria-live="polite"></h3>
+              <div id="weight-units" class="weight-choices unit-options" role="group" aria-label="Weight unit" hidden></div>
+            </div>
+            <p id="empty-weights" class="empty muted" role="status">No weights logged for this machine yet.</p>
+            <div id="weight-content" hidden>
+              <dl class="weight-stats">
+                <div>
+                  <dt><span class="stat-icon" aria-hidden="true"><i class="icon-clock"></i></span> Latest</dt>
+                  <dd><strong id="weight-latest"></strong><span id="weight-latest-date" class="stat-detail"></span></dd>
+                </div>
+                <div>
+                  <dt><span class="stat-icon" aria-hidden="true"><i class="icon-medal"></i></span> Best</dt>
+                  <dd><strong id="weight-best"></strong><span id="weight-best-date" class="stat-detail"></span></dd>
+                </div>
+                <div>
+                  <dt><span class="stat-icon" aria-hidden="true"><i class="icon-trend"></i></span> Change</dt>
+                  <dd><strong id="weight-change"></strong><span id="weight-change-detail" class="stat-detail"></span></dd>
+                </div>
+              </dl>
+              <figure class="weight-figure">
+                <figcaption>Heaviest set per gym day <span id="weight-unit"></span></figcaption>
+                <canvas id="weight-chart" role="img" aria-label="Line chart of recorded machine weights"></canvas>
+              </figure>
+              <details>
+                <summary>View recorded weights</summary>
+                <table>
+                  <thead><tr><th scope="col">Date</th><th scope="col">Highest weight</th></tr></thead>
+                  <tbody id="weight-table"></tbody>
+                </table>
+              </details>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="data-view" class="view" aria-labelledby="data-title" hidden>
+        <header class="view-heading">
+          <h1 id="data-title">Import / Export</h1>
+          <p class="muted">Back up your workouts, move them to another device, or open them in a spreadsheet.</p>
+        </header>
+
+        <div class="data-grid">
+          <section class="card form-stack" aria-labelledby="export-title">
+            <h2 id="export-title">Export your workouts</h2>
+            <ol class="data-steps">
+              <li>Choose <strong>Download JSON backup</strong> to keep a copy or move your workouts to another copy of Gym Ledger. It includes gym visits, sets, weights, reps, and notes.</li>
+              <li>Choose <strong>Download CSV</strong> to open your log in Excel or Google Sheets. It has one row per set and one row for visits without sets.</li>
+              <li>Look for the file in your browser’s downloads. If a large backup downloads in parts, save every part.</li>
+            </ol>
+            <div class="data-actions">
+              <button class="primary" id="download-backup" type="button">Download JSON backup</button>
+              <button class="secondary" id="download-csv" type="button">Download CSV</button>
+            </div>
+            <p class="muted" id="export-availability"></p>
+          </section>
+
+          <section class="card form-stack" aria-labelledby="import-title">
+            <h2 id="import-title">Import a backup</h2>
+            <ol class="data-steps">
+              <li>Find the <strong>.json</strong> backup you downloaded from Gym Ledger, or a Gym Ledger import file someone prepared for you.</li>
+              <li>Select <strong>Choose JSON backup</strong>, then select the file. Import starts when you choose it. For a backup with multiple parts, select one part at a time.</li>
+              <li>Check the result below, then open <strong>History</strong> to see the added workouts.</li>
+            </ol>
+            <p class="muted">Imports add new workout IDs and skip IDs already in your log. Existing workouts stay as saved. CSV files are for spreadsheets.</p>
+            <button class="primary" id="import-button" type="button">Choose JSON backup</button>
+            <input id="import-file" type="file" accept=".json,application/json" hidden aria-label="Choose a Gym Ledger backup">
+            <p id="import-status" role="status" aria-atomic="true"></p>
+          </section>
+        </div>
+
+        <details class="card data-format">
+          <summary>JSON format and example</summary>
+          <p>The easiest starting point is a backup you export from this app. A backup has <code>"format": "gym-ledger"</code>, <code>"version": 1</code>, and a <code>"workouts"</code> list.</p>
+          <ul class="data-steps">
+            <li>Each workout needs a unique <code>id</code> in UUID format, a <code>workout_date</code> written as <code>YYYY-MM-DD</code>, text <code>notes</code> (use <code>""</code> for none), and a <code>sets</code> list.</li>
+            <li>Each set needs a <code>machine</code> name, numeric <code>weight</code>, a <code>unit</code> of <code>lb</code> or <code>kg</code>, and whole-number <code>reps</code>. For attendance only, use <code>"sets": []</code>.</li>
+            <li>Use a new UUID for each new workout. Keep IDs and any extra fields from an existing backup when moving your data. Each file can contain up to 1,000 workouts and must be 7.5 MB or smaller.</li>
+          </ul>
+          <pre><code>{
+  "format": "gym-ledger",
+  "version": 1,
+  "workouts": [
+    {
+      "id": "89fb9342-8d6d-41b7-a2f8-058044b5e403",
+      "workout_date": "2026-12-01",
+      "notes": "",
+      "sets": [
+        {
+          "machine": "Chest press machine",
+          "weight": 100,
+          "unit": "lb",
+          "reps": 10
+        }
+      ]
+    }
+  ]
+}</code></pre>
+        </details>
+      </section>
+    </div>
+    <div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+  </main>
+  <template id="set-template">
+    <fieldset class="set-row">
+      <legend></legend>
+      <div class="set-fields">
+        <label class="machine-field">Machine <input name="machine" list="machine-suggestions" maxlength="80" placeholder="e.g. Leg press" required></label>
+        <label><span class="weight-label">Weight</span> <input name="weight" type="number" min="0" max="9999" step="0.01" inputmode="decimal" placeholder="0" required></label>
+        <label>Unit <select name="unit"><option value="lb">lb</option><option value="kg">kg</option></select></label>
+        <label>Reps <input name="reps" type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="10" required></label>
+        <button class="quiet remove-set" type="button">Remove</button>
+        <p class="set-reference muted" hidden></p>
+      </div>
+    </fieldset>
+  </template>
+</body>
+</html>
